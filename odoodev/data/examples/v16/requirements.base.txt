@@ -64,7 +64,7 @@ nextcloud-api-wrapper
 numpy==1.26.4
 oauthlib==4.0.0  # GHSA-hj66-6f7g-4r5v, GHSA-xpv3-w29h-x7cv; 4.0 only breaks the provider side, our users are client-only
 odoorpc-toolbox
-openai                    # v16-ai, v16-equitania, v16-customer import it directly
+openai                    # v16-ai, v16-equitania import it directly
 
 # AI/Chatbot — declared by eq_chatbot, eq_chatbot_insights, eq_chatbot_mcp and
 # eq_website_chatbot but never pinned here, so those modules relied on a manual
@@ -110,9 +110,9 @@ rlPyCairo  # reportlab rendering (macOS and Linux)
 #   python-gitlab and the sphinx block.
 #
 # Deliberately kept although v18/v19 dropped them - these ARE used in v16:
-#   msal (v16-microsoft365), nextcloud-api-wrapper (v16-cloud, v16-indurad,
-#   v16-customer), deepl, dicttoxml, xmltodict, xmlschema, pandas, openai,
-#   odoorpc-toolbox, ebaysdk, pydot.
+#   msal (v16-microsoft365), nextcloud-api-wrapper (v16-cloud, v16-indurad),
+#   deepl, dicttoxml, xmltodict, xmlschema, pandas, openai, odoorpc-toolbox,
+#   ebaysdk, pydot.
 #
 # lxml stays at 5.3.1 and Werkzeug at 3.0.6 on purpose: Odoo 16 has no
 # odoo/_monkeypatches layer, which is what makes lxml 6 and Werkzeug 3.1 safe in
