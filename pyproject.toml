@@ -49,6 +49,9 @@ dev = [
     "pytest-cov>=7.0",
     "pytest-mock>=3.12.0",
     "mypy>=2.4.0",
+    # Pilot: ty runs next to mypy, not instead of it. Pinned exactly because a
+    # ty minor release may report new errors.
+    "ty==1.1.0",
     "types-PyYAML>=6.0.0",
     "build>=1.0.0",
     "textual-dev>=1.0.0",
@@ -98,6 +101,14 @@ known-first-party = ["odoodev"]
 
 [tool.ruff.format]
 quote-style = "double"
+
+# Pilot (started 04.12.2026): second type checker next to mypy. mypy stays the
+# gate; ty is advisory until the pilot is decided. Same scope as mypy.
+[tool.ty.environment]
+python-version = "3.12"
+
+[tool.ty.src]
+include = ["odoodev"]
 
 [tool.mypy]
 python_version = "3.12"
