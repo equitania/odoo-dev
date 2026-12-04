@@ -71,7 +71,7 @@ def _timed(func: Callable) -> Callable:
             return result
         except Exception as exc:
             duration_ms = int((time.monotonic() - start) * 1000)
-            cmd_name = getattr(func, "_command_name", func.__name__)
+            cmd_name = getattr(func, "_command_name", getattr(func, "__name__", "unknown"))
             return _step_error(cmd_name, cmd_name, str(exc), duration_ms)
 
     return wrapper

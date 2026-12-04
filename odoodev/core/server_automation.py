@@ -1492,7 +1492,8 @@ def handle_sql_execute(version_cfg: VersionConfig, args: dict[str, Any]) -> Step
 def _connect_rpc(rpc_config: dict[str, Any]) -> Any:
     """Connect + login via odoorpc-toolbox from the playbook's resolved rpc config."""
     try:
-        from odoorpc_toolbox import ODOO
+        # optional [rpc] extra, not installed in the dev venv
+        from odoorpc_toolbox import ODOO  # ty: ignore[import-not-found]
     except ImportError as exc:
         raise RuntimeError(
             "odoorpc-toolbox is not installed — install the RPC extra: uv pip install 'odoodev-equitania[rpc]'"

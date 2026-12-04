@@ -1,5 +1,14 @@
 # Release Notes
 
+## Version 0.79.1 (04.12.2026)
+
+### Changed
+- Typing only, no change in behaviour: the second type checker `ty` passes without findings.
+  `pg_exec_container` declares `Generator[None]`, the questionary checkbox symbols are set
+  through `setattr`, an unreachable `None` case in the dump check raises `RuntimeError`
+  instead of relying on a mypy suppression, and the import of the optional
+  `odoorpc_toolbox` (extra `[rpc]`) is marked as optional for `ty`.
+
 ## Version 0.79.0 (04.12.2026)
 
 ### Added

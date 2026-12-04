@@ -191,7 +191,10 @@ def find_psql_meta_command(sql_file: str) -> tuple[int, str] | None:
                             at_start = False
                             pos = idx + 1
                     else:  # backslash: psql meta-command
-                        word = _META_WORD.match(line, idx).group(1)  # type: ignore[union-attr]
+                        meta_match = _META_WORD.match(line, idx)
+                        if meta_match is None:  # unreachable: the backslash branch always matches
+                            raise RuntimeError("psql meta-command scanner out of sync")
+                        word = meta_match.group(1)
                         rest = line[idx + 1 + len(word) :]
                         name = word.decode("ascii")
                         arg_ok = rest[:1] in (b"", b" ", b"\t", b"\r", b"\n")

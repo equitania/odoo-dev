@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import textwrap
 import zipfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -145,7 +145,7 @@ _pg_exec_target: ContextVar[PgExecTarget | None] = ContextVar("_pg_exec_target",
 
 
 @contextmanager
-def pg_exec_container(container: str, cli: str = "docker") -> Iterator[None]:
+def pg_exec_container(container: str, cli: str = "docker") -> Generator[None]:
     """Force all pg client calls inside this block through ``<cli> exec -i <container>``.
 
     The ``host``/``port`` arguments of the wrapped database functions become inert

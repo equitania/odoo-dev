@@ -175,10 +175,10 @@ def _patch_checkbox_indicators():
 
     orig = (_constants.INDICATOR_SELECTED, _constants.INDICATOR_UNSELECTED)
 
-    _constants.INDICATOR_SELECTED = "[\u2714]"  # [✔] (selected)
-    _constants.INDICATOR_UNSELECTED = "[ ]"  # [ ] (unselected)
-    _common.INDICATOR_SELECTED = "[\u2714]"  # [✔] (selected)
-    _common.INDICATOR_UNSELECTED = "[ ]"  # [ ] (unselected)
+    # setattr: the modules declare the defaults as Literal types, which ty rejects for plain assignment
+    for module in (_constants, _common):
+        setattr(module, "INDICATOR_SELECTED", "[\u2714]")  # [✔] (selected)  # noqa: B010
+        setattr(module, "INDICATOR_UNSELECTED", "[ ]")  # [ ] (unselected)  # noqa: B010
     try:
         yield
     finally:
