@@ -12,6 +12,7 @@ import signal
 import subprocess
 import threading
 import time
+from collections.abc import Callable
 
 
 class OdooProcess:
@@ -25,11 +26,20 @@ class OdooProcess:
     allowing the TUI to poll for new lines without blocking.
     """
 
-    def __init__(self, cmd: list[str], env: dict[str, str], cwd: str) -> None:
+    def __init__(
+        self,
+        cmd: list[str],
+        env: dict[str, str],
+        cwd: str,
+        on_start: Callable[[list[str]], None] | None = None,
+    ) -> None:
         self._cmd = list(cmd)
         self._base_cmd = list(cmd)
         self._env = dict(env)
         self._cwd = cwd
+        # Told the exact argv of every start/restart — e.g. the update recorder,
+        # which needs the effective -d/-u after a restart appended extra args.
+        self._on_start = on_start
         self._process: subprocess.Popen | None = None
         self._output_queue: queue.Queue[str] = queue.Queue(maxsize=50_000)
         self._start_time: float = 0.0
@@ -42,6 +52,8 @@ class OdooProcess:
             return  # Already running
 
         self._output_queue = queue.Queue(maxsize=50_000)
+        if self._on_start is not None:
+            self._on_start(list(self._cmd))
         self._process = subprocess.Popen(
             self._cmd,
             env=self._env,

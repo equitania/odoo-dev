@@ -203,6 +203,9 @@ uv build                                # Paket bauen
 
 Die vollständige Versionshistorie steht in den [Release Notes](RELEASE_NOTES.md).
 
+**Version 0.79.0:**
+- **Neu:** `odoodev start … -u all` zählt jetzt als Update für `db list`. Endet das Laden ohne ERROR, wird die Datenbank wie nach `db update` als aktuell vermerkt; TUI und normaler Modus melden, ob der Vermerk gesetzt wurde.
+
 **Version 0.78.4:**
 - **Geändert:** Die Baselines für v16, v18 und v19 entsprechen den Paketständen der Online-Images (u. a. v16: Werkzeug 2.3.8 statt 3.0.6; v18: pandas 2.2.3 statt pandas 3; neu typst und markdownify).
 
@@ -909,6 +912,9 @@ uv build                                # Build package
 ### Changelog
 
 The full version history is available in the [Release Notes](RELEASE_NOTES.md).
+
+**Version 0.79.0:**
+- **Added:** `odoodev start … -u all` now counts as an update for `db list`. When loading finishes without an ERROR, the database is marked current as after `db update`; TUI and plain mode report whether it was recorded.
 
 **Version 0.78.4:**
 - **Changed:** The baselines for v16, v18 and v19 match the package versions of the online images (among others v16: Werkzeug 2.3.8 instead of 3.0.6; v18: pandas 2.2.3 instead of pandas 3; new typst and markdownify).

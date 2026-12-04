@@ -1,5 +1,25 @@
 # Release Notes
 
+## Version 0.79.0 (04.12.2026)
+
+### Added
+- **`odoodev start ... -u all` now counts as an update for `db list`.** Until now only
+  `odoodev db update` wrote the update state, so a database updated through
+  `odoodev start 19 --tui --dev -d <db> -u all` stayed `(stale: never updated)` in `db list` and was
+  picked up again by `db update --stale`. The server keeps running after the update, so `start`
+  reads Odoo's log instead of waiting for an exit code: the update is over at the
+  `Registry loaded in …` line of the target database, and it is recorded when no ERROR or CRITICAL
+  line appeared since the start of that load cycle (warnings are fine, the same rule as
+  `db update`). The repository heads are taken when the cycle starts, so a file edited while the
+  update runs leaves the database stale. TUI and plain mode both report the outcome
+  (recorded / not recorded and why).
+  - Only a full `-u all` counts (also inside a list such as `-u base,all`); `-u some_module` does
+    not. The last `-d`/`-u` wins, as in Odoo, so a TUI restart with another database or a module
+    update records the right thing — or nothing.
+  - A `--dev=reload` hot reload re-runs `-u all` and is recorded again.
+  - Plain mode (without `--tui`) now pipes Odoo's output through odoodev when `-u all` is given;
+    colours are kept via `ODOO_PY_COLORS`. Without `-u all` nothing changes.
+
 ## Version 0.78.4 (24.11.2026)
 
 ### Changed

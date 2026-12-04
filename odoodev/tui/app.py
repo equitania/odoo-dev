@@ -5,6 +5,7 @@ from __future__ import annotations
 import platform
 import shutil
 import subprocess
+from typing import TYPE_CHECKING
 
 from textual.app import App, ComposeResult
 from textual.binding import Binding
@@ -18,6 +19,9 @@ from odoodev.tui.widgets.log_viewer import LogViewer
 from odoodev.tui.widgets.status_bar import StatusBar
 
 # Filter levels users can toggle (excludes RAW — RAW inherits the previous entry's level)
+if TYPE_CHECKING:
+    from odoodev.core.module_update import StartUpdateEvent, StartUpdateRecorder
+
 FILTER_LEVELS = [level for level in LOG_LEVELS if level != "RAW"]
 
 
@@ -76,9 +80,13 @@ class OdooTuiApp(App):
         db_name: str = "",
         db_port: int = 0,
         odoo_invocation: dict | None = None,
+        update_recorder: StartUpdateRecorder | None = None,
     ) -> None:
         super().__init__()
-        self._odoo = OdooProcess(cmd=cmd, env=env, cwd=cwd)
+        # Records a clean `-u all` in the update state `db list` reads.
+        self._update_recorder = update_recorder
+        on_start = update_recorder.begin if update_recorder is not None else None
+        self._odoo = OdooProcess(cmd=cmd, env=env, cwd=cwd, on_start=on_start)
         # One-shot odoo-bin kwargs (venv_python, odoo_bin, config_path, env, cwd)
         # for login-free ``odoo-bin shell`` actions such as the module export.
         self._odoo_invocation = odoo_invocation
@@ -132,10 +140,27 @@ class OdooTuiApp(App):
             if entry.level != "RAW" and entry.database not in ("", "?") and entry.database != self._db_name:
                 self._db_name = entry.database
                 status_bar.db_name = entry.database
+            if self._update_recorder is not None:
+                event = self._update_recorder.feed(line)
+                if event is not None:
+                    self._report_update_event(event)
 
         # Detect first output → running
         if status_bar.server_state == "starting":
             status_bar.server_state = "running"
+
+    def _report_update_event(self, event: StartUpdateEvent) -> None:
+        """Tell the user whether a finished `-u all` was recorded for `db list`."""
+        from odoodev.i18n import t
+
+        if event.recorded:
+            self.notify(t("start.update_recorded", db=event.db_name))
+        elif event.errors:
+            self.notify(t("start.update_not_recorded_errors", db=event.db_name, count=event.errors), severity="warning")
+        else:
+            self.notify(
+                t("start.update_not_recorded", db=event.db_name, reason=event.message or "?"), severity="warning"
+            )
 
     def _update_status(self) -> None:
         """Update status bar with uptime and running state."""

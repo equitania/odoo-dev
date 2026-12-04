@@ -54,6 +54,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "start.placeholder_password_continue": "Continue with placeholder password (development only)?",
         "start.placeholder_password_aborted": "Aborted. Configure a real password and try again.",
         "start.url_panel_subtitle": "Web: http://localhost:{port}",
+        "start.update_recorded": "Update of '{db}' recorded — db list counts it as current.",
+        "start.update_not_recorded_errors": (
+            "'-u all' on '{db}' finished with {count} error(s) — not recorded; db list keeps it stale."
+        ),
+        "start.update_not_recorded": "'-u all' on '{db}' finished but was not recorded: {reason}",
         "start.url_panel_with_mailpit": "Web: http://localhost:{port}  |  Mailpit: http://localhost:{mailpit}",
         # --- setup wizard ---
         "setup.welcome": "odoodev setup wizard",
@@ -445,6 +450,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "start.placeholder_password_continue": "Mit Placeholder-Passwort fortfahren (nur Entwicklung)?",
         "start.placeholder_password_aborted": "Abgebrochen. Bitte echtes Passwort konfigurieren und erneut starten.",
         "start.url_panel_subtitle": "Web: http://localhost:{port}",
+        "start.update_recorded": "Update von '{db}' vermerkt — db list zählt sie als aktuell.",
+        "start.update_not_recorded_errors": (
+            "'-u all' auf '{db}' endete mit {count} Fehler(n) — nicht vermerkt; db list zeigt sie weiter als veraltet."
+        ),
+        "start.update_not_recorded": "'-u all' auf '{db}' ist fertig, wurde aber nicht vermerkt: {reason}",
         "start.url_panel_with_mailpit": "Web: http://localhost:{port}  |  Mailpit: http://localhost:{mailpit}",
         # --- setup wizard ---
         "setup.welcome": "odoodev Setup-Assistent",

@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+from typing import IO, TYPE_CHECKING, Any
 
 import click
 
@@ -26,6 +27,9 @@ from odoodev.core.venv_manager import (
 )
 from odoodev.core.version_registry import VersionConfigProtocol, get_version, load_versions
 from odoodev.output import confirm, print_error, print_header, print_info, print_success, print_table, print_warning
+
+if TYPE_CHECKING:
+    from odoodev.core.module_update import StartUpdateEvent, StartUpdateRecorder
 
 
 def _find_odoo_config(myconfs_dir: str) -> str | None:
@@ -351,8 +355,44 @@ def _start_odoo(
     # in odoodev/tui/odoo_process.py.
     from odoodev.core.process_manager import stop_process_group
 
-    proc = subprocess.Popen(cmd, env=env, cwd=odoo_dir, start_new_session=True)
+    # A full `-u all` is the one case that needs Odoo's output: the recorder reads
+    # it to mark the database current for `db list`. Everything else keeps the
+    # plain inherited stdout.
+    recorder = _build_update_recorder(version_cfg, config_path) if version_cfg is not None else None
+    if recorder is not None:
+        recorder.begin(cmd)
+        if recorder.target is None:
+            recorder = None
+
+    proc: subprocess.Popen[Any]
+    piped_stdout: IO[str] | None = None
+    if recorder is None:
+        proc = subprocess.Popen(cmd, env=env, cwd=odoo_dir, start_new_session=True)
+    else:
+        piped_env = dict(env)
+        if sys.stdout.isatty():
+            # Odoo colours its log only on a TTY; keep the colours through the pipe.
+            piped_env["ODOO_PY_COLORS"] = "1"
+        piped = subprocess.Popen(  # noqa: S603 — argv built from the resolved dev environment
+            cmd,
+            env=piped_env,
+            cwd=odoo_dir,
+            start_new_session=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            errors="replace",
+            bufsize=1,
+        )
+        proc, piped_stdout = piped, piped.stdout
     try:
+        if recorder is not None and piped_stdout is not None:
+            for line in piped_stdout:
+                sys.stdout.write(line)
+                sys.stdout.flush()
+                event = recorder.feed(line)
+                if event is not None:
+                    _report_update_event(event)
         proc.wait()
         sys.exit(proc.returncode)
     except KeyboardInterrupt:
@@ -365,6 +405,28 @@ def _start_odoo(
             stop_process_group(pgid, timeout=10)
         print_info("Odoo server stopped.")
         sys.exit(0)
+
+
+def _build_update_recorder(version_cfg: VersionConfigProtocol, config_path: str) -> StartUpdateRecorder:
+    """Recorder that marks a database current in `db list` after a clean `-u all`."""
+    from odoodev.commands.db_update import repo_heads
+    from odoodev.core.module_update import StartUpdateRecorder, update_state_path
+
+    return StartUpdateRecorder(
+        update_state_path(version_cfg),
+        lambda: repo_heads(version_cfg),
+        fallback_db=_get_config_value(config_path, "db_name") or "",
+    )
+
+
+def _report_update_event(event: StartUpdateEvent) -> None:
+    """Print whether a finished `-u all` of the plain server was recorded."""
+    if event.recorded:
+        print_success(i18n.t("start.update_recorded", db=event.db_name))
+    elif event.errors:
+        print_warning(i18n.t("start.update_not_recorded_errors", db=event.db_name, count=event.errors))
+    else:
+        print_warning(i18n.t("start.update_not_recorded", db=event.db_name, reason=event.message or "?"))
 
 
 def _start_interactive_shell(odoo_dir: str, venv_dir: str, config_path: str, env: dict[str, str]) -> None:
@@ -886,6 +948,7 @@ def _launch_tui(
     odoo_port = int(env_vars.get("ODOO_PORT", str(ports.odoo)))
     db_port = resolve_db_port(version, ports.db, env_vars)
     tui_db_name = _resolve_tui_db_name(database, extra_args, config_path, version)
+    update_recorder = _build_update_recorder(version_cfg, config_path)
 
     from odoodev.tui.app import OdooTuiApp
 
@@ -904,6 +967,7 @@ def _launch_tui(
             "env": env,
             "cwd": odoo_dir,
         },
+        update_recorder=update_recorder,
     )
     app.run()
     # Safety net: ensure Odoo is stopped regardless of how TUI exited

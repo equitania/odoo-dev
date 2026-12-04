@@ -63,7 +63,7 @@ Notation: `[ARG]` optional positional · `ARG` required positional · `a|b` choi
 | `odoodev db backup` | Create a database backup (SQL dump, ZIP or tar.zst with filestore). | [VERSION], -n/--name TEXT, -t/--type sql\|zip\|tar.zst, -l/--level INT (1-22, tar.zst only, default 5), -o/--output PATH |
 | `odoodev db copy` | Copy a database (incl. filestore) under a new name. | [VERSION], -s/--src TEXT, -d/--dst TEXT, --yes/-y, --terminate-connections |
 | `odoodev db drop` | Drop one or more databases (bulk/multi-select). | [VERSION], -n/--name TEXT (repeatable), -m/--multi, --all, --filter TEXT, --terminate-connections, --yes/-y |
-| `odoodev db list` | List all databases; marks stale ones once a `db update` state file exists. | [VERSION], --json |
+| `odoodev db list` | List all databases; marks stale ones once a `db update` state file exists (written by `db update` and, since v0.79.0, by a clean `start … -u all`). | [VERSION], --json |
 | `odoodev db update` | Run `odoo-bin -u` on one or many databases sequentially (progress bar; only WARNING/ERROR echoed, full log in `~/odoodev-logs/`); a clean `-u all` records repo heads for `--stale`. | [VERSION], -n/--name TEXT (repeatable), -m/--multi, --all, --filter TEXT, --stale, -u/--modules TEXT (default all), --stop-on-error, --timeout INT, --dry-run, --json, --yes/-y, --output text\|ndjson |
 | `odoodev db cleanup` | Filestore <-> database consistency check: reports orphaned filestores (directory without DB) and DBs without filestore; report-only by default. | [VERSION], --delete-orphans, --json, -y/--yes |
 | `odoodev db neutralize` | Neutralize a database via Odoo's native 'odoo-bin neutralize'. | [VERSION], -n/--name TEXT, --stdout |
@@ -126,6 +126,7 @@ Omit the version when run from inside `~/gitbase/v19/...`.
 ### Install / update a module on a database
 ```bash
 odoodev start 19 -u my_module -d v19_exam      # update
+odoodev start 19 --tui -d v19_exam -u all      # clean finish (no ERROR) marks v19_exam current in `db list`
 odoodev start 19 -i my_module -d v19_exam      # install
 odoodev start 19 -- -d v19_exam -u my_module   # equivalent, passthrough form
 ```

@@ -13,6 +13,9 @@ Two concerns live here, both free of any interactive prompt so the CLI, the
    environment, streams every output line into a log file and forwards only
    WARNING/ERROR/CRITICAL entries (plus the traceback lines that follow an
    error) to a callback. INFO/DEBUG never leave the log file.
+3. **Start recorder** — ``StartUpdateRecorder`` watches the log of a
+   long-running ``odoodev start ... -u all`` (plain or TUI) and records the
+   database the same way once Odoo has loaded its registry without an error.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ import copy
 import hashlib
 import os
 import queue
+import re
 import signal
 import subprocess
 import threading
@@ -184,6 +188,153 @@ def _git_output(repo_dir: str, *args: str) -> bytes | None:
     except (OSError, subprocess.CalledProcessError):
         return None
     return result.stdout
+
+
+# ---------------------------------------------------------------------------
+# Start recorder (``odoodev start ... -u all``)
+# ---------------------------------------------------------------------------
+
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+# Logged by Odoo's server entry point on every (re)start, including the re-exec
+# of a ``--dev=reload`` hot reload — the start of a new load cycle.
+_CYCLE_START_PREFIX = "Odoo version "
+# Logged after ``load_modules`` returned for a database (v16–v19, same text).
+_REGISTRY_LOADED_PREFIX = "Registry loaded in "
+
+
+def update_target_from_argv(argv: list[str], fallback_db: str = "") -> str | None:
+    """Database a full ``-u all`` in this odoo-bin argv applies to, or ``None``.
+
+    The last ``-d``/``--database`` and the last ``-u``/``--update`` win, as in
+    Odoo's own option parser — a TUI restart that appends ``-d other`` or
+    ``-u some_module`` overrides the original values. Without ``-d`` the
+    ``db_name`` from the config (``fallback_db``) is what Odoo preloads; a
+    comma list of databases is not a single target and yields ``None``.
+    """
+    db: str | None = None
+    modules: str | None = None
+    for i, arg in enumerate(argv):
+        nxt = argv[i + 1] if i + 1 < len(argv) else None
+        if arg in ("-d", "--database") and nxt is not None:
+            db = nxt
+        elif arg.startswith(("-d=", "--database=")):
+            db = arg.split("=", 1)[1]
+        elif arg in ("-u", "--update") and nxt is not None:
+            modules = nxt
+        elif arg.startswith(("-u=", "--update=")):
+            modules = arg.split("=", 1)[1]
+    if modules is None or "all" not in {m.strip() for m in modules.split(",")}:
+        return None
+    target = db or fallback_db
+    if not target or "," in target:
+        return None
+    return target
+
+
+@dataclass(frozen=True)
+class StartUpdateEvent:
+    """A finished ``-u all`` load cycle seen in a running server's log."""
+
+    db_name: str
+    recorded: bool
+    errors: int = 0
+    message: str | None = None
+
+
+class StartUpdateRecorder:
+    """Records a clean ``-u all`` of a long-running ``odoo-bin`` in the update state.
+
+    ``db update`` knows an update is over because ``--stop-after-init`` ends the
+    process. A server started with ``-u all`` keeps running, so the end of the
+    update is the ``Registry loaded in …`` line for the target database. The
+    cycle counts as clean — the same rule as ``UpdateResult.clean`` — when no
+    ERROR/CRITICAL line appeared between the start of the cycle and that line.
+
+    Repository heads are collected in a background thread when a cycle starts,
+    not when it ends: a file edited while the update runs then makes the
+    database stale again instead of being recorded as covered.
+
+    Call ``begin(argv)`` whenever the process is (re)started and ``feed(line)``
+    for every output line; ``feed`` returns an event once a cycle finished.
+    """
+
+    def __init__(
+        self,
+        state_path: str,
+        heads_provider: Callable[[], dict[str, str]],
+        fallback_db: str = "",
+    ) -> None:
+        self._state_path = state_path
+        self._heads_provider = heads_provider
+        self._fallback_db = fallback_db
+        self._target: str | None = None
+        self._armed = False
+        self._errors = 0
+        self._heads: dict[str, str] | None = None
+        self._heads_error: str | None = None
+        self._heads_thread: threading.Thread | None = None
+
+    @property
+    def target(self) -> str | None:
+        """Database the current argv updates with ``-u all``, if any."""
+        return self._target
+
+    def begin(self, argv: list[str]) -> None:
+        """A new odoo-bin process starts with ``argv``."""
+        self._target = update_target_from_argv(argv, self._fallback_db)
+        self._start_cycle()
+
+    def _start_cycle(self) -> None:
+        self._errors = 0
+        self._armed = self._target is not None
+        if not self._armed:
+            return
+        self._heads = None
+        self._heads_error = None
+        self._heads_thread = threading.Thread(target=self._collect_heads, daemon=True, name="odoodev-repo-heads")
+        self._heads_thread.start()
+
+    def _collect_heads(self) -> None:
+        try:
+            self._heads = self._heads_provider()
+        except Exception as exc:  # noqa: BLE001 — any failure only means "not recorded"
+            self._heads_error = str(exc) or type(exc).__name__
+
+    def feed(self, line: str) -> StartUpdateEvent | None:
+        """Process one output line; an event when a ``-u all`` cycle just finished."""
+        entry = parse_line(_ANSI_RE.sub("", line))
+        if entry.level == "RAW":
+            return None
+        if entry.message.startswith(_CYCLE_START_PREFIX):
+            self._start_cycle()
+            return None
+        if not self._armed:
+            return None
+        if entry.level in _ERROR_LEVELS:
+            self._errors += 1
+            return None
+        if not (entry.message.startswith(_REGISTRY_LOADED_PREFIX) and entry.database == self._target):
+            return None
+        self._armed = False
+        db_name = self._target or ""
+        if self._errors:
+            return StartUpdateEvent(db_name, recorded=False, errors=self._errors)
+        return self._record(db_name)
+
+    def _record(self, db_name: str) -> StartUpdateEvent:
+        if self._heads_thread is not None:
+            self._heads_thread.join(timeout=60)
+        if self._heads is None:
+            reason = self._heads_error or "repository heads not available"
+            return StartUpdateEvent(db_name, recorded=False, message=reason)
+        try:
+            # Reload right before writing: a `db update` may have saved meanwhile.
+            state = load_update_state(self._state_path)
+            record_update(state, db_name, self._heads, modules="all")
+            save_update_state(self._state_path, state)
+        except OSError as exc:
+            return StartUpdateEvent(db_name, recorded=False, message=str(exc))
+        return StartUpdateEvent(db_name, recorded=True)
 
 
 # ---------------------------------------------------------------------------
