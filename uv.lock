@@ -1000,7 +1000,7 @@ wheels = [
 
 [[package]]
 name = "odoodev-equitania"
-version = "0.79.1"
+version = "0.79.2"
 source = { editable = "." }
 dependencies = [
     { name = "click" },

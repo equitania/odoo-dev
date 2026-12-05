@@ -20,7 +20,7 @@ MarkupSafe==2.1.5
 num2words==0.5.9
 ofxparse==0.21
 passlib==1.7.4
-Pillow==12.3.0  # 34 advisories against 11.1.0: heap OOB writes in ImageCms / ImagingExpand /
+Pillow==13.0.0  # as online (05.12.2026), 12.3.0 had 43 more; 34 advisories against 11.1.0: heap OOB writes in ImageCms / ImagingExpand /
                 # paste-crop, PSD OOB write, several decompression bombs
 polib==1.1.0
 psutil==5.9.8
@@ -56,13 +56,13 @@ zeep==4.3.3  # CVE-2026-58501, GHSA-4cc2-g9w2-fhf6 (SSRF)
 
 # Custom and additional packages (from live deployment)
 bleach==6.4.0  # GHSA-8rfp-98v4-mmr6 / GHSA-gj48-438w-jh9v (URI sanitization bypass)
-deepl
+deepl<2  # as online: 2.0.0 removed deepl.Translator (eq_translate, eq_website_translate)
 dicttoxml==1.7.16
 msal==1.37.0  # v16-microsoft365; 1.31.1 caps cryptography<46 and blocked the bump
               # above - 1.37.0 allows <51
 nextcloud-api-wrapper
 numpy==1.26.4
-oauthlib==4.0.0  # GHSA-hj66-6f7g-4r5v, GHSA-xpv3-w29h-x7cv; 4.0 only breaks the provider side, our users are client-only
+oauthlib==4.0.1  # 4.0.1 for GHSA-3jp2-3mrg-2vxc (as online); GHSA-hj66-6f7g-4r5v, GHSA-xpv3-w29h-x7cv; 4.0 only breaks the provider side, our users are client-only
 odoorpc-toolbox
 openai                    # v16-ai, v16-equitania import it directly
 

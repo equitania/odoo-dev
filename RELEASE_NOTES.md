@@ -1,5 +1,15 @@
 # Release Notes
 
+## Version 0.79.2 (05.12.2026)
+
+### Changed
+- Baselines follow the base images of 05.12.2026: Pillow 12.3.0 -> 13.0.0 (v16, v18,
+  v19; 43 advisories, 5 critical), pypdf 6.19.0 -> 6.21.4 (v18, v19; 18 DoS
+  advisories), oauthlib 4.0.0 -> 4.0.1 (v16, v18, v19; GHSA-3jp2-3mrg-2vxc) and
+  `deepl<2` (v16, v18): deepl 2.0.0 removed `deepl.Translator`, which the DeepL
+  translation modules use. A local environment picks the new pins up at the next
+  `odoodev start` or `odoodev venv setup`.
+
 ## Version 0.79.1 (04.12.2026)
 
 ### Changed

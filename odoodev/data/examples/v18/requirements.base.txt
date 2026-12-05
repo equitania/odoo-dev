@@ -37,7 +37,7 @@ ofxparse==0.21
 # unresolvable. Same minor as Odoo's pin; 3.1.5 is the newest release of the line.
 openpyxl==3.1.5
 passlib==1.7.4
-Pillow==12.3.0  # 17 advisories: heap OOB writes in ImageCms / ImagingExpand /
+Pillow==13.0.0  # as online (05.12.2026), 12.3.0 had 43 more; 17 advisories: heap OOB writes in ImageCms / ImagingExpand /
                 # paste-crop, PSD OOB write, several decompression bombs
 polib==1.1.1
 psutil==5.9.8
@@ -49,7 +49,7 @@ pyopenssl==26.4.0  # <26 dies on Odoo startup with cryptography>=49 (GEN_EMAIL);
                    # 26.0.0 caps cryptography<47, 26.4.0 wants >=49,<51
 
 # pypdf replaces PyPDF2 for Python 3.13+
-pypdf==6.19.0  # as online. 70+ advisories (DoS / RAM exhaustion via malformed streams, xref
+pypdf==6.21.4  # as online; 6.19.0 -> 6.21.4 for 18 DoS advisories. 70+ advisories (DoS / RAM exhaustion via malformed streams, xref
                # tables, inline images); 6.16.1 -> 6.19.0 for 8 more (GHSA-5jq2-8x83-x246 et al.)
 
 pyserial==3.5
@@ -96,9 +96,9 @@ paramiko>=3.5.0
 python-barcode
 pandas==2.2.3  # same as the prepare-18 image (online); pandas 3 is a major the code was not written for
 numpy>=1.26.3
-deepl
+deepl<2  # as online: 2.0.0 removed deepl.Translator (eq_translate, eq_website_translate)
 unidecode
-oauthlib==4.0.0  # GHSA-hj66-6f7g-4r5v, GHSA-xpv3-w29h-x7cv; client-only use, as online
+oauthlib==4.0.1  # 4.0.1 for GHSA-3jp2-3mrg-2vxc (as online); GHSA-hj66-6f7g-4r5v, GHSA-xpv3-w29h-x7cv; client-only use, as online
 xmltodict==0.13.0
 
 # AI/Chatbot dependencies (eq-chatbot-core)

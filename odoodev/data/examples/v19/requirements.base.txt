@@ -43,7 +43,7 @@ passlib==1.7.4
 # 12.3.0 clears 17 advisories affecting 11.1.0 (heap OOB writes in ImageCms /
 # ImagingExpand / paste-crop, PSD OOB write, several decompression bombs).
 # Odoo pins 12.1.1 for Python 3.14, so the 12.x line is upstream-sanctioned.
-Pillow==12.3.0
+Pillow==13.0.0  # as online (05.12.2026): 12.3.0 -> 13.0.0 for 43 advisories, 5 critical
 polib==1.1.1
 psutil==5.9.8
 
@@ -57,7 +57,7 @@ pyopenssl==26.4.0
 # 6.x clears 70+ advisories against 5.4.0 (DoS / RAM exhaustion via malformed
 # streams, xref tables and inline images). Odoo still pins 5.4.0 upstream, so
 # odoo/tools/pdf/_pypdf.py and the eq_fr_* merge paths are verified locally.
-pypdf==6.19.0  # as online; 6.16.1 -> 6.19.0 for 8 further DoS advisories (GHSA-5jq2-8x83-x246 et al.)
+pypdf==6.21.4  # as online; 6.19.0 -> 6.21.4 for 18 DoS advisories; 6.16.1 -> 6.19.0 for 8 further DoS advisories (GHSA-5jq2-8x83-x246 et al.)
 
 pyserial==3.5
 python-dateutil==2.8.2
@@ -98,7 +98,7 @@ python-barcode            # label printing
 numpy>=1.26.3             # OCA server-tools/field_vector
 unidecode                 # OCA
 pdfminer.six==20260107    # odoo/tools/pdf
-oauthlib==4.0.0  # GHSA-hj66-6f7g-4r5v, GHSA-xpv3-w29h-x7cv; client-only use, as online           # OCA auth modules
+oauthlib==4.0.1  # 4.0.1 for GHSA-3jp2-3mrg-2vxc (as online); GHSA-hj66-6f7g-4r5v, GHSA-xpv3-w29h-x7cv; client-only use, as online           # OCA auth modules
 
 # AI/Chatbot dependencies (eq-chatbot-core)
 # Install eq-chatbot-core locally (run manually):
