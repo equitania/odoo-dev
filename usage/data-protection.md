@@ -199,6 +199,15 @@ werden auf reservierte, nicht zustellbare Werte gesetzt:
 > behalten Name und Kontaktdaten; Kunden-/Lieferanten-Partner werden weiterhin
 > anonymisiert. Explizite Benutzer-Anonymisierung nur ueber `--anonymize-users`.
 
+> **Seit v0.80.0: Firmen auf Wunsch lesbar lassen.** `--no-anonymize-companies`
+> (Playbook: `anonymize-companies: false` in `db.restore`, `anonymize_companies: false`
+> in `server.restore`) laesst Firmen-Partner (`is_company = true`) mit echtem Namen und
+> Kontaktdaten stehen. Natuerliche Personen, `res_partner_bank`, `hr_employee` und
+> `crm_lead` werden unveraendert anonymisiert. Standard bleibt: Firmen werden mit
+> anonymisiert. Firmendaten sind in der Regel keine personenbezogenen Daten — die
+> Kontaktdaten einer Einzelfirma oder eines Einzelkaufmanns koennen es aber sein;
+> vor dem Abschalten pruefen, ob solche Partner im Bestand sind.
+
 > **Seit v0.44.0: Stored-Computed-Felder werden nachgerechnet.** Die
 > Anonymisierung schreibt per Raw-SQL direkt in `res_partner.name` & Co. Am
 > ORM vorbei bleibt das gespeicherte `complete_name` (von dem das live

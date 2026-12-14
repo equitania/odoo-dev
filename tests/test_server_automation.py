@@ -953,6 +953,20 @@ class TestServerRestore:
         assert "anon@test-db" not in events
         assert "cron@test-db" in events
 
+    @pytest.mark.parametrize(("value", "expected"), [(None, True), (True, True), (False, False)])
+    def test_anonymize_companies_is_passed_through(self, version_cfg, tmp_path, monkeypatch, value, expected):
+        extra = {"anonymize": True}
+        if value is not None:
+            extra["anonymize_companies"] = value
+        args, _, _, _ = self._setup(tmp_path, monkeypatch, **extra)
+        seen: dict = {}
+        monkeypatch.setattr(
+            "odoodev.core.database.anonymize_database",
+            lambda db, **kw: seen.update(kw) or True,
+        )
+        assert sa.handle_server_restore(version_cfg, args).status == "ok"
+        assert seen["anonymize_companies"] is expected
+
     def test_sanitize_failure_reported(self, version_cfg, tmp_path, monkeypatch):
         args, _, _, _ = self._setup(tmp_path, monkeypatch, deactivate_cron=True)
         monkeypatch.setattr("odoodev.core.database.deactivate_cronjobs", lambda *a, **kw: False)
@@ -1439,6 +1453,22 @@ class TestRestoreDatabaseReport:
         ok, errors = self._run(monkeypatch, tmp_path, stderr=f'ERROR:  role "x" does not exist\n{line}\n')
         assert ok is False
         assert errors == [line]
+
+    def test_newer_pg_dump_setting_is_not_a_sql_error(self, monkeypatch, tmp_path):
+        """pg_dump 17+ writes SET transaction_timeout; PostgreSQL 16 rejects it — harmless."""
+        stderr = 'ERROR:  unrecognized configuration parameter "transaction_timeout"\n'
+        assert self._run(monkeypatch, tmp_path, stderr=stderr) == (True, [])
+
+    def test_newer_pg_dump_setting_leaves_real_errors_visible(self, monkeypatch, tmp_path):
+        stderr = (
+            'psql:<stdin>:12: ERROR:  unrecognized configuration parameter "transaction_timeout"\n'
+            'ERROR:  role "x" does not exist\n'
+        )
+        assert self._run(monkeypatch, tmp_path, stderr=stderr) == (True, ['ERROR:  role "x" does not exist'])
+
+    def test_other_unknown_parameters_stay_errors(self, monkeypatch, tmp_path):
+        line = 'ERROR:  unrecognized configuration parameter "made_up_setting"'
+        assert self._run(monkeypatch, tmp_path, stderr=line + "\n") == (True, [line])
 
     def test_psql_failure(self, monkeypatch, tmp_path):
         ok, errors = self._run(monkeypatch, tmp_path, stderr="psql: error: connection refused", returncode=2)

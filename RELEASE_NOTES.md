@@ -1,5 +1,25 @@
 # Release Notes
 
+## Version 0.80.0 (14.12.2026)
+
+### Added
+- **`--no-anonymize-companies` keeps real company names after a restore.** With
+  `--anonymize`, company partners (`is_company = true`) used to be renamed like everyone
+  else, so a test system lost the customer and vendor names its users test against.
+  The new switch (`odoodev db restore --anonymize --no-anonymize-companies`; playbook
+  `anonymize-companies: false` in `db.restore`, `anonymize_companies: false` in
+  `server.restore`) leaves only those partners untouched. Natural persons,
+  `res_partner_bank`, `hr_employee` and `crm_lead` are anonymized as before. The default
+  stays on: without the switch nothing changes.
+
+### Fixed
+- **A dump from a newer pg_dump no longer reports a SQL error for `transaction_timeout`.**
+  pg_dump 17 and later writes `SET transaction_timeout = 0;` into the dump header; a
+  PostgreSQL 16 or older target rejects it with `unrecognized configuration parameter`
+  and psql carries on. The restore was complete, but `server.restore` reported
+  "1 SQL error(s) during the restore" and made a clean run look broken. That one line is
+  now logged as a harmless note; every other SQL error is reported as before.
+
 ## Version 0.79.2 (05.12.2026)
 
 ### Changed

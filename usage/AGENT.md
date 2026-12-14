@@ -186,6 +186,11 @@ partner count shown; skipped with `-y`). Transient Odoo wizard tables (`ir_model
 e.g. `account_payment_register`) that reference a to-be-deleted partner are cleared
 automatically; it only aborts cleanly (rollback) if a protected table or a **non-transient**
 unhandled RESTRICT/NO-ACTION FK would be hit. Escape with `--no-purge-master-data`. Standalone: `db purge-master-data`.
+**Since v0.80.0** `--no-anonymize-companies` (with `--anonymize`; playbook `anonymize-companies: false`
+in `db.restore`, `anonymize_companies: false` in `server.restore`, default true) keeps company partners
+(`is_company = true`) legible; persons, `res_partner_bank`, `hr_employee`, `crm_lead` stay anonymized.
+A dump from pg_dump 17+ restored into PostgreSQL ≤ 16 no longer reports `unrecognized configuration
+parameter "transaction_timeout"` as a SQL error (logged as a harmless note).
 `--anonymize-users` is a separate opt-in (works standalone, NOT included in `--sanitize`);
 its default dev login password is `ownerp` (override with `--user-password`). **Since v0.66.0**,
 `--reset-passwords`/`--reset-2fa` are two more standalone opt-ins (NOT in `--sanitize`), run

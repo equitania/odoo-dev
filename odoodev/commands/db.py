@@ -721,6 +721,7 @@ class RestoreOptions:
     recompute: bool
     anon_users: bool
     user_password: str
+    anonymize_companies: bool = True
     reset_passwords: bool = False
     reset_2fa: bool = False
     uninstall_modules: list[str] = field(default_factory=list)
@@ -849,8 +850,11 @@ class RestorePipeline:
     def _anonymize_step(self) -> None:
         if not self.opts.anonymize:
             return
-        print_info("Anonymizing personal data (GDPR)...")
-        if anonymize_database(self.name, **self.params):
+        if self.opts.anonymize_companies:
+            print_info("Anonymizing personal data (GDPR)...")
+        else:
+            print_info("Anonymizing personal data (GDPR) — company partners keep their names...")
+        if anonymize_database(self.name, anonymize_companies=self.opts.anonymize_companies, **self.params):
             print_success("Personal data anonymized")
         else:
             print_warning("Anonymization partially failed — some tables may be missing (non-fatal)")
@@ -1090,6 +1094,14 @@ def _restore_dry_run(
     help="Anonymize personal data with Faker after restore (GDPR) — OFF by default",
 )
 @click.option(
+    "--anonymize-companies/--no-anonymize-companies",
+    "anonymize_companies",
+    default=True,
+    show_default=True,
+    help="With --anonymize: also anonymize company partners (is_company). --no-anonymize-companies keeps "
+    "real company names; persons, bank accounts, employees and leads are anonymized regardless",
+)
+@click.option(
     "--wipe/--no-wipe",
     default=None,
     help="Delete the whole chatter (messages, tracking values, followers, activities) plus all attachments "
@@ -1194,6 +1206,7 @@ def db_restore(
     deactivate_cron: bool | None,
     neutralize: bool | None,
     anonymize: bool | None,
+    anonymize_companies: bool,
     wipe: bool | None,
     purge_transactions: bool | None,
     purge_master_data: bool | None,
@@ -1272,7 +1285,7 @@ def db_restore(
                 (bool(uninstall_modules), "uninstall-modules"),
                 (deactivate_cron, "deactivate-cron"),
                 (neutralize, "neutralize"),
-                (anonymize, "anonymize"),
+                (anonymize, "anonymize" if anonymize_companies else "anonymize (companies kept)"),
                 (wipe, "wipe"),
                 (purge_transactions, "purge-transactions"),
                 (purge_master_data, "purge-master-data"),
@@ -1385,6 +1398,7 @@ def db_restore(
         recompute=recompute,
         anon_users=anon_users,
         user_password=user_password,
+        anonymize_companies=anonymize_companies,
         reset_passwords=reset_passwords,
         reset_2fa=reset_2fa,
         uninstall_modules=uninstall_modules,

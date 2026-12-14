@@ -890,8 +890,18 @@ def handle_server_restore(version_cfg: VersionConfig, args: dict[str, Any]) -> S
         if flag("anonymize"):
             from odoodev.core.database import anonymize_database
 
-            report("sanitizing: anonymizing personal data")
-            ok = anonymize_database(db_name, host=_UNUSED_HOST, port=_UNUSED_PORT, user=owner)
+            anonymize_companies = _as_bool(args.get("anonymize_companies"), default=True)
+            report(
+                "sanitizing: anonymizing personal data"
+                + ("" if anonymize_companies else " (company partners keep their names)")
+            )
+            ok = anonymize_database(
+                db_name,
+                host=_UNUSED_HOST,
+                port=_UNUSED_PORT,
+                user=owner,
+                anonymize_companies=anonymize_companies,
+            )
             (sanitize_done if ok else sanitize_failed).append("anonymize")
         if flag("wipe"):
             # filestore_dest is the freshly swapped-in filestore of this database,

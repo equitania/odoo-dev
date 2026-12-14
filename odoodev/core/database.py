@@ -507,6 +507,36 @@ _FATAL_RESTORE_ERROR_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Settings that pg_dump of a newer PostgreSQL writes into the dump header and an
+# older server does not know. pg_dump 17+ writes `SET transaction_timeout = 0;`;
+# a PostgreSQL 16 (or older) target rejects it with one ERROR line and psql goes
+# on. The parameter only matters while the dump is being read, so nothing of the
+# data is missing — reported as a note, never as a SQL error.
+_NEWER_DUMP_SETTINGS = ("transaction_timeout",)
+_NEWER_DUMP_SETTING_RE = re.compile(
+    r'unrecognized configuration parameter "(' + "|".join(_NEWER_DUMP_SETTINGS) + r')"',
+    re.IGNORECASE,
+)
+
+
+def split_newer_dump_settings(errors: list[str]) -> tuple[list[str], list[str]]:
+    """Separate the harmless "newer pg_dump" settings from real SQL errors.
+
+    Returns ``(real_errors, skipped_settings)``; ``skipped_settings`` names each
+    unknown setting once, in the order seen.
+    """
+    real: list[str] = []
+    skipped: list[str] = []
+    for line in errors:
+        match = _NEWER_DUMP_SETTING_RE.search(line)
+        if match:
+            setting = match.group(1).lower()
+            if setting not in skipped:
+                skipped.append(setting)
+        else:
+            real.append(line)
+    return real, skipped
+
 
 def restore_database_report(
     db_name: str,
@@ -560,6 +590,13 @@ def restore_database_report(
         return False, [str(e)]
 
     errors = [line.strip() for line in (result.stderr or "").splitlines() if "ERROR:" in line or "FATAL:" in line]
+    errors, skipped_settings = split_newer_dump_settings(errors)
+    if skipped_settings:
+        logger.info(
+            "The dump comes from a newer pg_dump; this server does not know the setting(s) %s and skipped "
+            "them — harmless, no data is affected.",
+            ", ".join(skipped_settings),
+        )
     fatal = [line for line in errors if _FATAL_RESTORE_ERROR_RE.search(line)]
     if fatal:
         logger.error("Restore of %s is incomplete: %s", db_name, fatal[0])
@@ -2126,15 +2163,21 @@ _KEEP_PARTNER_DIRECT_SUBQUERY = (
 # their real name/contact.
 _NON_USER_PARTNER_WHERE = f"id NOT IN ({_KEEP_PARTNER_DIRECT_SUBQUERY})"
 
+# Company partners (is_company = true). Kept as its own constant so a restore can
+# leave them legible (anonymize_companies=False / --no-anonymize-companies): a test
+# system whose customers and vendors carry real company names is still useful for
+# testing, while natural persons, bank accounts, employees and leads stay anonymized.
+ANONYMIZE_COMPANY_PARTNERS = AnonTable(
+    table="res_partner",
+    fields=(AnonField("name", lambda f, i: f.company()),) + _PARTNER_COMMON_FIELDS,
+    where=f"is_company = true AND {_NON_USER_PARTNER_WHERE}",
+)
+
 # Per-row Faker tables. Field order is stable so seeded generation is reproducible.
 # res_partner is split by is_company: companies get a company name (and no job title),
 # persons get a personal name and a job title.
 ANONYMIZE_TABLES: tuple[AnonTable, ...] = (
-    AnonTable(
-        table="res_partner",
-        fields=(AnonField("name", lambda f, i: f.company()),) + _PARTNER_COMMON_FIELDS,
-        where=f"is_company = true AND {_NON_USER_PARTNER_WHERE}",
-    ),
+    ANONYMIZE_COMPANY_PARTNERS,
     AnonTable(
         table="res_partner",
         fields=(AnonField("name", lambda f, i: f.name()),)
@@ -2595,6 +2638,7 @@ def anonymize_database(
     port: int = 18432,
     user: str = DEFAULT_DB_USER,
     locale: str = "de_DE",
+    anonymize_companies: bool = True,
 ) -> bool:
     """Anonymize personal data after a restore using Faker (GDPR Art. 5, 25).
 
@@ -2605,6 +2649,10 @@ def anonymize_database(
     opt-in since v0.43.0. ``res_users`` is intentionally NOT touched here so
     logins keep working — opt in via :func:`anonymize_users`. Non-fatal: missing
     tables / columns (uninstalled modules, version differences) are skipped.
+
+    ``anonymize_companies=False`` leaves company partners (``is_company = true``)
+    untouched — only :data:`ANONYMIZE_COMPANY_PARTNERS` is skipped; persons, bank
+    accounts, employees and leads are anonymized as always.
 
     Returns:
         True if every applicable statement succeeded.
@@ -2617,6 +2665,8 @@ def anonymize_database(
     # 1. Per-row Faker tables — column-filtered against the live schema so a column
     #    that doesn't exist in this Odoo version is left out instead of erroring.
     for spec in ANONYMIZE_TABLES:
+        if spec is ANONYMIZE_COMPANY_PARTNERS and not anonymize_companies:
+            continue
         ids = _fetch_ids(spec, db_name, host=host, port=port, user=user)
         if not ids:
             continue

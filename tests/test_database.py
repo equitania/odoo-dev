@@ -639,6 +639,43 @@ class TestAnonymizeDatabase:
         assert "DELETE FROM" not in joined
         assert "mail_message" not in joined
 
+    def _capture(self, monkeypatch) -> list[str]:
+        file_sql: list[str] = []
+        monkeypatch.setattr("odoodev.core.database._fetch_ids", lambda spec, *a, **k: [1])
+        monkeypatch.setattr("odoodev.core.database._existing_columns", lambda table, *a, **k: _all_known_columns())
+        monkeypatch.setattr(
+            "odoodev.core.database._run_psql_file",
+            lambda sql, **k: (file_sql.append(sql), (True, ""))[1],
+        )
+        monkeypatch.setattr("odoodev.core.database._run_psql", lambda query, **k: (True, ""))
+        return file_sql
+
+    def test_companies_are_anonymized_by_default(self, monkeypatch):
+        from odoodev.core.database import ANONYMIZE_COMPANY_PARTNERS
+
+        assert ANONYMIZE_COMPANY_PARTNERS in ANONYMIZE_TABLES
+        file_sql = self._capture(monkeypatch)
+        assert anonymize_database("mydb") is True
+        assert len(file_sql) == len(ANONYMIZE_TABLES)
+
+    def test_no_anonymize_companies_skips_only_the_company_partners(self, monkeypatch):
+        """Real company names stay; persons, banks, employees, leads are still anonymized."""
+        from odoodev.core.database import ANONYMIZE_COMPANY_PARTNERS
+
+        selected: list = []
+        monkeypatch.setattr("odoodev.core.database._fetch_ids", lambda spec, *a, **k: (selected.append(spec), [1])[1])
+        monkeypatch.setattr("odoodev.core.database._existing_columns", lambda table, *a, **k: _all_known_columns())
+        monkeypatch.setattr("odoodev.core.database._run_psql_file", lambda sql, **k: (True, ""))
+        monkeypatch.setattr("odoodev.core.database._run_psql", lambda query, **k: (True, ""))
+
+        assert anonymize_database("mydb", anonymize_companies=False) is True
+        assert ANONYMIZE_COMPANY_PARTNERS not in selected
+        tables = [spec.table for spec in selected]
+        for table in ("res_partner", "crm_lead", "res_partner_bank", "hr_employee"):
+            assert table in tables
+        persons = next(s for s in selected if s.table == "res_partner")
+        assert "is_company = false" in persons.where
+
     def test_skips_tables_without_rows(self, monkeypatch):
         file_sql: list[str] = []
         monkeypatch.setattr("odoodev.core.database._fetch_ids", lambda spec, *a, **k: [])

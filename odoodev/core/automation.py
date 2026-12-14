@@ -583,6 +583,8 @@ def handle_db_restore(version_cfg: VersionConfig, args: dict[str, Any]) -> StepR
     deactivate_cron_flag = args.get("deactivate-cron", args.get("deactivate_cron", sanitize))
     neutralize_flag = args.get("neutralize", sanitize)
     anonymize_flag = args.get("anonymize", sanitize)
+    # Company partners are anonymized with the rest unless switched off (v0.80.0).
+    anon_companies_flag = bool(args.get("anonymize-companies", args.get("anonymize_companies", True)))
     wipe_flag = args.get("wipe", sanitize)
     # Purge is NOT part of sanitize (destructive movement-data reset).
     purge_flag = args.get("purge-transactions", args.get("purge_transactions", False))
@@ -668,7 +670,7 @@ def handle_db_restore(version_cfg: VersionConfig, args: dict[str, Any]) -> StepR
                 ok, msg = run_neutralize(name, **inv)
                 if not ok:
                     logger.warning("Neutralize failed (non-fatal): %s", msg.strip())
-        if anonymize_flag and not anonymize_database(name, **params):
+        if anonymize_flag and not anonymize_database(name, anonymize_companies=anon_companies_flag, **params):
             logger.warning("Anonymization partially failed (non-fatal)")
         # filestore_dest: delete the attachment files too, not just their rows.
         if wipe_flag and not wipe_database(name, filestore_path=filestore_dest, **params):
